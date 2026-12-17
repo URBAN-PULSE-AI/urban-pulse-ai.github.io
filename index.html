@@ -1,755 +1,771 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Urban Pulse AI | Adaptive traffic signals for Indian junctions</title>
-<meta name="description" content="Urban Pulse AI is an edge-AI and FPGA adaptive traffic signal controller for mixed Indian traffic, with queue-aware ambulance pre-emption and accessible pedestrian crossing. Field-tested with Mysuru Traffic Police.">
-<meta property="og:title" content="Urban Pulse AI">
-<meta property="og:description" content="Traffic signals that count what is actually on the road. Built and field-tested in Mysuru.">
+<meta name="description" content="Urban Pulse AI counts every vehicle at a junction and gives each road the green it needs, clears the queue ahead of ambulances, and gives pedestrians the crossing time they need. Built at NIE Mysuru, field-tested with Mysuru Traffic Police.">
+<meta property="og:title" content="Urban Pulse AI — signals that read the road">
+<meta property="og:description" content="Edge-AI adaptive traffic signals for Indian junctions. Field-tested at VV Puram, Mysuru.">
 <meta property="og:type" content="website">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2322262c'/%3E%3Crect x='13' y='0' width='6' height='32' fill='%2314171b'/%3E%3Crect x='0' y='13' width='32' height='6' fill='%2314171b'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2322b35e'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#1A1E24">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='9' y='1' width='14' height='30' rx='4' fill='%231A1E24'/%3E%3Ccircle cx='16' cy='8' r='4' fill='%23E5484D'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23F2B705'/%3E%3Ccircle cx='16' cy='24' r='4' fill='%2322C55E'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
 <style>
 :root{
-  --asphalt:#22262c;   /* road surface, dark sections */
-  --asphalt-2:#2b3038;
-  --kerb:#3a4049;
-  --paper:#eef1f4;     /* cool concrete, light sections */
-  --white:#ffffff;
-  --ink:#15191e;
-  --ink-2:#4b5563;
-  --marking:#f2c230;   /* thermoplastic road-marking yellow */
-  --go:#22b35e;        /* signal green */
-  --stop:#e0443a;      /* signal red */
-  --amber:#f59e0b;
-  --max:1180px;
+  --asphalt:#1A1E24;
+  --asphalt-2:#22272E;
+  --asphalt-3:#2C323A;
+  --paint:#EEECE6;
+  --muted:#A3AAB4;
+  --faint:#6E7680;
+  --kerb:#F2B705;
+  --go:#22C55E;
+  --stop:#E5484D;
+  --line:rgba(238,236,230,.14);
+  --maxw:1200px;
+  --pad:clamp(20px,4vw,48px);
 }
-*{box-sizing:border-box;margin:0;padding:0}
+*{box-sizing:border-box}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{font-family:Overpass,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--white);font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--asphalt);color:var(--paint);font-family:"Archivo",system-ui,sans-serif;font-variation-settings:"wdth" 100;font-size:18px;line-height:1.6;-webkit-font-smoothing:antialiased}
 a{color:inherit}
-:focus-visible{outline:3px solid var(--marking);outline-offset:3px;border-radius:4px}
-.wrap{max-width:var(--max);margin:0 auto;padding:0 28px}
-h1,h2,h3{line-height:1.08;letter-spacing:-.02em;font-weight:800}
-h2{font-size:clamp(2rem,3.6vw,3rem);max-width:18ch}
-h3{font-size:1.2rem;letter-spacing:-.01em}
-p{max-width:62ch}
-.muted{color:var(--ink-2)}
-.band{padding:112px 0}
-.dark{background:var(--asphalt);color:#e8ebef}
-.dark .muted{color:#a9b2bd}
-.concrete{background:var(--paper)}
+:focus-visible{outline:3px solid var(--kerb);outline-offset:3px;border-radius:2px}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 var(--pad)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* lane line used as a divider: it is literally the road marking */
-.lane{height:6px;background:repeating-linear-gradient(90deg,var(--marking) 0 46px,transparent 46px 80px);opacity:.9}
+/* type */
+.display{font-variation-settings:"wdth" 62;font-weight:800;line-height:.88;letter-spacing:-.005em;margin:0}
+h2{font-variation-settings:"wdth" 70;font-weight:750;font-size:clamp(38px,5.2vw,68px);line-height:.95;margin:0 0 24px;letter-spacing:-.005em;max-width:16ch}
+h3{font-variation-settings:"wdth" 90;font-weight:650;font-size:21px;line-height:1.25;margin:0 0 8px}
+p{margin:0 0 16px;max-width:62ch}
+.lede{font-size:clamp(19px,1.6vw,22px);color:var(--muted);max-width:52ch}
+.small{font-size:15px;color:var(--muted)}
 
-/* ---------- nav ---------- */
-.nav{position:absolute;top:0;left:0;right:0;z-index:20}
-.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:76px}
-.brand{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none;font-weight:900;font-size:1.15rem;letter-spacing:-.01em}
-.brand svg{width:30px;height:30px}
-.nav ul{display:flex;gap:30px;list-style:none}
-.nav ul a{color:#c3cad3;text-decoration:none;font-weight:600;font-size:.95rem}
-.nav ul a:hover{color:#fff}
-.btn{display:inline-flex;align-items:center;gap:10px;padding:14px 24px;border-radius:999px;font-weight:800;font-size:1rem;text-decoration:none;transition:transform .15s ease,background .15s ease}
-.btn:hover{transform:translateY(-2px)}
-.btn-go{background:var(--marking);color:var(--ink)}
-.btn-line{color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.3)}
-.btn-line:hover{box-shadow:inset 0 0 0 2px #fff}
-.nav .btn{padding:9px 18px;font-size:.9rem}
+/* nav */
+.nav{position:fixed;top:0;left:0;right:0;z-index:20;transition:background .3s}
+.nav.solid{background:rgba(26,30,36,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:68px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-variation-settings:"wdth" 80;font-weight:750;font-size:19px}
+.brand svg{flex:none}
+.nav ul{display:flex;gap:28px;list-style:none;margin:0;padding:0;font-size:15px}
+.nav ul a{text-decoration:none;color:var(--muted)}
+.nav ul a:hover{color:var(--paint)}
+.btn{display:inline-flex;align-items:center;gap:8px;font:inherit;font-variation-settings:"wdth" 90;font-weight:650;font-size:16px;padding:13px 22px;border-radius:999px;border:1.5px solid var(--paint);color:var(--paint);background:transparent;text-decoration:none;cursor:pointer;transition:background .2s,color .2s}
+.btn:hover{background:var(--paint);color:var(--asphalt)}
+.btn.kerb{background:var(--kerb);border-color:var(--kerb);color:#1A1E24}
+.btn.kerb:hover{background:var(--paint);border-color:var(--paint)}
+.btn.sm{padding:9px 16px;font-size:14px}
+.btn:disabled{opacity:.45;cursor:default;background:transparent;color:var(--paint);border-color:var(--paint)}
+@media (max-width:860px){.nav ul{display:none}}
 
-/* ---------- hero ---------- */
-.hero{background:var(--asphalt);color:#fff;padding:128px 0 84px;position:relative;overflow:hidden}
-.hero::before{content:"";position:absolute;inset:0;background:radial-gradient(700px 420px at 78% 40%,rgba(34,179,94,.10),transparent 70%);pointer-events:none}
-.hero-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:56px;align-items:center;position:relative}
-.hero h1{font-size:clamp(2.6rem,5.2vw,4.4rem);font-weight:900;margin-bottom:26px;max-width:13ch}
-.hero .sub{font-size:1.15rem;color:#c3cad3;margin-bottom:34px;max-width:46ch}
-.cta{display:flex;gap:14px;flex-wrap:wrap}
-.proof{list-style:none;margin-top:44px;display:grid;gap:12px}
-.proof li{display:flex;gap:14px;align-items:baseline;color:#c3cad3;font-size:.98rem}
-.proof b{color:#fff;font-size:1.25rem;font-weight:900;min-width:5.2ch}
-
-.sim{position:relative}
-.sim-frame{position:relative;border-radius:22px;overflow:hidden;background:#2b3038;box-shadow:0 40px 80px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06)}
-#junction{display:block;width:100%;aspect-ratio:1/1}
-.live{position:absolute;top:16px;left:16px;display:flex;align-items:center;gap:8px;background:rgba(20,23,27,.82);backdrop-filter:blur(6px);padding:7px 13px;border-radius:999px;font-size:.82rem;font-weight:700;color:#e8ebef}
-.live i{width:8px;height:8px;border-radius:50%;background:var(--stop);animation:blink 1.4s infinite}
-@keyframes blink{50%{opacity:.25}}
-.panel{background:#1a1d22;padding:14px 18px 16px;font-size:.84rem;color:#d5dbe2;border-top:1px solid rgba(255,255,255,.06)}
-.panel-head{display:flex;justify-content:space-between;color:#8d97a3;font-weight:600;margin-bottom:10px}
-.rows{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.row{display:grid;grid-template-columns:12px 1fr auto;gap:4px 8px;align-items:center}
-.row .dot{width:10px;height:10px;border-radius:50%;background:var(--stop);transition:background .2s,box-shadow .2s}
-.row .dot.g{background:var(--go);box-shadow:0 0 10px var(--go)}
-.row .dot.a{background:var(--amber);box-shadow:0 0 10px var(--amber)}
-.row .name{font-weight:700;color:#fff}
-.bar{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden}
-.bar span{display:block;height:100%;width:0;background:var(--marking);border-radius:3px;transition:width .35s ease}
-.row .g-s{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
-.row.on .g-s{color:var(--go)}
-.amb{margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);color:#c3cad3;min-height:1.6em}
-.amb strong{color:#ff8a80}
-.amb .ok{color:var(--go)}
-.sim-note{margin-top:16px;font-size:.86rem;color:#8d97a3;max-width:60ch}
-.sim-ctrl{background:none;border:0;color:#c3cad3;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0}
-
-/* ---------- problem ---------- */
-.problem-head{display:grid;grid-template-columns:1fr 1fr;gap:48px;align-items:end;margin-bottom:64px}
-.problem-head p{font-size:1.12rem}
-.three{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-top:3px solid var(--ink)}
-.three > div{padding:28px 32px 0 0}
-.three > div + div{padding-left:32px;border-left:1px solid #d3d9e0}
-.three h3{margin-bottom:10px}
-
-/* ---------- how it works ---------- */
-.steps{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:28px;margin-top:64px;position:relative;counter-reset:s}
-.steps::before{content:"";position:absolute;top:27px;left:28px;right:28px;height:4px;background:repeating-linear-gradient(90deg,var(--ink) 0 22px,transparent 22px 38px);opacity:.18}
-.steps li{position:relative;counter-increment:s}
-.steps li::before{content:counter(s);display:grid;place-items:center;width:58px;height:58px;border-radius:50%;background:var(--asphalt);color:var(--marking);font-weight:900;font-size:1.3rem;margin-bottom:22px;position:relative;box-shadow:0 0 0 8px var(--paper)}
-.steps h3{margin-bottom:8px}
-.steps p{font-size:.97rem}
-.weights{display:flex;flex-wrap:wrap;gap:10px;margin-top:56px;align-items:center}
-.weights span{font-weight:700;font-size:.95rem;padding:8px 14px;border-radius:999px;background:#fff;box-shadow:0 0 0 1px #d3d9e0}
-.weights b{color:var(--go);margin-left:6px}
-.weights em{font-style:normal;color:var(--ink-2);margin-right:6px}
-
-/* ---------- ambulance ---------- */
-.amb-grid{display:grid;grid-template-columns:1fr 1.1fr;gap:72px;align-items:center}
-.amb-grid h2{max-width:14ch;margin-bottom:22px}
-.amb-grid p + p{margin-top:16px}
-.facts{display:flex;gap:40px;margin-top:36px}
-.facts b{display:block;font-size:2.2rem;font-weight:900;color:#fff;line-height:1}
-.facts span{font-size:.9rem;color:#a9b2bd}
-.calc{background:var(--asphalt-2);border-radius:22px;padding:36px;box-shadow:0 0 0 1px rgba(255,255,255,.06)}
-.calc label{display:block;font-weight:700;color:#fff;margin-bottom:6px}
-.calc .hint{font-size:.9rem;color:#a9b2bd;margin-bottom:22px}
-input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:8px;border-radius:4px;background:linear-gradient(90deg,var(--marking) var(--p,40%),#3d434c var(--p,40%));outline:none}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:28px;height:28px;border-radius:50%;background:#fff;border:6px solid var(--marking);cursor:grab}
-input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:6px solid var(--marking);cursor:grab}
-.queue{display:flex;flex-wrap:wrap-reverse;gap:4px;min-height:58px;margin:26px 0 24px;align-content:flex-end}
-.queue i{display:block;height:12px;border-radius:3px}
-.out{display:grid;grid-template-columns:1fr 1fr;gap:20px;border-top:1px solid rgba(255,255,255,.1);padding-top:22px}
-.out b{display:block;font-size:2.6rem;font-weight:900;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
-.out b.hot{color:var(--marking)}
-.out span{font-size:.9rem;color:#a9b2bd}
-.formula{margin-top:20px;font-size:.92rem;color:#a9b2bd}
-.formula strong{color:#fff}
-
-/* ---------- accessibility + failsafe ---------- */
-.feat{display:grid;grid-template-columns:1.15fr .85fr;gap:72px}
-.feat h2{margin-bottom:20px}
-.crossing{margin-top:36px;display:grid;gap:9px}
-.cr{display:grid;grid-template-columns:120px 1fr 44px;gap:14px;align-items:center;font-size:.95rem}
-.cr .track{height:14px;border-radius:7px;background:#dfe4ea;overflow:hidden}
-.cr .track span{display:block;height:100%;border-radius:7px;background:var(--go)}
-.cr.base .track span{background:#9aa4b0}
-.cr b{text-align:right;font-variant-numeric:tabular-nums}
-.side{display:grid;gap:40px;align-content:start}
-.side > div{padding-left:24px;border-left:4px solid var(--marking)}
-.side h3{margin-bottom:10px}
-
-/* ---------- field trial ---------- */
-.trial{display:grid;grid-template-columns:auto 1fr;gap:72px;align-items:center}
-.giant{font-size:clamp(6rem,14vw,11rem);font-weight:900;line-height:.85;letter-spacing:-.05em;color:var(--go)}
-.giant small{display:block;font-size:1.05rem;letter-spacing:0;line-height:1.4;font-weight:600;color:var(--ink);margin-top:18px;max-width:22ch}
-.trial h2{margin-bottom:20px}
-.timeline{list-style:none;margin-top:32px;border-left:3px solid var(--ink);padding-left:28px;display:grid;gap:18px}
-.timeline li{position:relative}
-.timeline li::before{content:"";position:absolute;left:-37px;top:5px;width:15px;height:15px;border-radius:50%;background:var(--go);box-shadow:0 0 0 4px var(--white)}
-.timeline li.next::before{background:var(--amber)}
-
-/* ---------- recognition ---------- */
-.rec{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:56px;border-top:3px solid var(--ink)}
-.rec div{padding:26px 28px 26px 0;border-bottom:1px solid #d3d9e0}
-.rec div:nth-child(3n+2),.rec div:nth-child(3n){padding-left:28px;border-left:1px solid #d3d9e0}
-.rec b{display:block;font-size:1.15rem;font-weight:800;margin-bottom:4px}
-.rec span{font-size:.95rem;color:var(--ink-2)}
-
-/* ---------- roadmap ---------- */
-.road{display:grid;grid-template-columns:repeat(4,1fr);margin-top:64px;position:relative}
-.road::before{content:"";position:absolute;top:13px;left:0;right:0;height:28px;background:var(--asphalt);border-radius:14px}
-.road::after{content:"";position:absolute;top:25px;left:20px;right:20px;height:4px;background:repeating-linear-gradient(90deg,var(--marking) 0 26px,transparent 26px 46px)}
-.stage{position:relative;padding-right:28px}
-.stage .sig{position:relative;z-index:2;width:54px;height:54px;border-radius:50%;background:var(--white);display:grid;place-items:center;box-shadow:0 0 0 1px #d3d9e0;margin-bottom:24px}
-.stage .sig i{width:24px;height:24px;border-radius:50%}
-.stage.done i{background:var(--go)}
-.stage.next i{background:var(--amber)}
-.stage.idea i{background:#b8c0ca}
-.stage small{display:block;font-weight:700;font-size:.85rem;margin-bottom:6px;color:var(--ink-2)}
-.stage.done small{color:#14864a}
-.stage.next small{color:#a76505}
-.stage h3{margin-bottom:8px}
-.stage p{font-size:.95rem;color:var(--ink-2)}
-
-/* ---------- team ---------- */
-.team{display:grid;grid-template-columns:repeat(5,1fr);gap:28px;margin-top:56px}
-.person .ini{width:72px;height:72px;border-radius:18px;background:var(--asphalt);color:var(--marking);display:grid;place-items:center;font-weight:900;font-size:1.35rem;margin-bottom:16px}
-.person b{display:block;font-size:1.05rem;line-height:1.25;margin-bottom:4px}
-.person span{display:block;font-size:.92rem;color:var(--ink-2)}
-.person a{display:inline-block;margin-top:8px;font-size:.9rem;font-weight:700;color:#1d5fbf}
-.mentor{margin-top:48px;padding-top:24px;border-top:1px solid #d3d9e0;color:var(--ink-2)}
-.mentor b{color:var(--ink)}
-
-/* ---------- contact ---------- */
-.contact{text-align:left}
-.contact h2{font-size:clamp(2.4rem,5vw,4rem);max-width:14ch;margin-bottom:22px}
-.contact p{font-size:1.15rem;color:#c3cad3;margin-bottom:36px}
-.contact-grid{display:grid;grid-template-columns:1.3fr .7fr;gap:56px;align-items:end}
-.mail{font-size:clamp(1.2rem,2.4vw,1.7rem);font-weight:800;color:var(--marking);text-decoration:none;border-bottom:3px solid rgba(242,194,48,.35);word-break:break-all}
-.mail:hover{border-color:var(--marking)}
-.where{color:#a9b2bd;font-size:.98rem;line-height:1.7}
-.where b{color:#fff}
-footer{background:#1a1d22;color:#8d97a3;font-size:.88rem;padding:26px 0}
-footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
-
-/* ---------- responsive ---------- */
-@media (max-width:980px){
-  .nav ul{display:none}
-  .hero{padding-top:108px}
-  .hero-grid,.amb-grid,.feat,.trial,.problem-head,.contact-grid{grid-template-columns:1fr;gap:44px}
-  .three,.rec{grid-template-columns:1fr}
-  .three > div,.three > div + div{padding:24px 0;border-left:0;border-bottom:1px solid #d3d9e0}
-  .rec div,.rec div:nth-child(3n+2),.rec div:nth-child(3n){padding:22px 0;border-left:0}
-  .steps{grid-template-columns:1fr 1fr;row-gap:44px}
-  .steps::before{display:none}
-  .road{grid-template-columns:1fr 1fr;row-gap:40px}
-  .road::before,.road::after{display:none}
-  .team{grid-template-columns:repeat(2,1fr)}
-  .band{padding:80px 0}
+/* hero */
+.hero{position:relative;min-height:100vh;min-height:100svh;display:flex;align-items:flex-end;overflow:hidden}
+.hero canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(90deg,rgba(26,30,36,.97) 0%,rgba(26,30,36,.9) 30%,rgba(26,30,36,.35) 52%,rgba(26,30,36,0) 65%),linear-gradient(0deg,rgba(26,30,36,1) 0%,rgba(26,30,36,0) 22%)}
+.hero-text{position:relative;z-index:2;padding-bottom:clamp(48px,9vh,110px);padding-top:120px;width:100%}
+.hero h1{font-size:clamp(64px,10.5vw,168px);max-width:7.2ch;margin-bottom:28px}
+.hero .lede{max-width:44ch;color:#C9CED5}
+.hero .ctas{display:flex;gap:12px;flex-wrap:wrap;margin-top:28px}
+.panel{position:absolute;z-index:3;right:var(--pad);bottom:clamp(48px,9vh,110px);width:300px;background:rgba(26,30,36,.86);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:14px;padding:16px 18px 18px;font-size:14px}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;color:var(--muted);margin-bottom:10px}
+.panel-head b{color:var(--paint);font-weight:600}
+.rows{display:grid;gap:6px;margin:0 0 12px;padding:0;list-style:none}
+.rows li{display:grid;grid-template-columns:14px 1fr auto auto;gap:10px;align-items:center}
+.lamp{width:12px;height:12px;border-radius:50%;background:var(--stop);box-shadow:0 0 10px var(--stop)}
+.lamp.g{background:var(--go);box-shadow:0 0 12px var(--go)}
+.lamp.a{background:var(--kerb);box-shadow:0 0 12px var(--kerb)}
+.rows .q{color:var(--muted);font-variant-numeric:tabular-nums}
+.rows .gt{font-variant-numeric:tabular-nums;min-width:40px;text-align:right}
+.status{min-height:42px;color:#C9CED5;margin-bottom:12px;line-height:1.4}
+.status.amb{color:#FFB3B5}
+.panel-actions{display:flex;gap:8px}
+@media (max-width:860px){
+  .hero{display:block;min-height:0}
+  .hero canvas{position:relative;height:64vh;min-height:420px}
+  .hero::before{background:linear-gradient(0deg,rgba(26,30,36,1) 0%,rgba(26,30,36,0) 30%);height:64vh;min-height:420px}
+  .panel{position:relative;right:auto;bottom:auto;width:auto;margin:-40px var(--pad) 0}
+  .hero-text{padding-top:40px}
+  .hero h1{max-width:none}
 }
-@media (max-width:560px){
-  body{font-size:16px}
-  .wrap{padding:0 20px}
-  .rows{grid-template-columns:1fr 1fr}
-  .steps,.road{grid-template-columns:1fr}
-  .facts{gap:24px}
-  .cr{grid-template-columns:96px 1fr 40px}
-  .calc{padding:26px}
-}
+
+/* proof */
+.proof{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.proof .wrap{display:grid;grid-template-columns:repeat(3,1fr)}
+.proof div.cell{padding:34px 28px 34px 0}
+.proof div.cell + div.cell{padding-left:28px;border-left:1px solid var(--line)}
+.proof strong{display:block;font-variation-settings:"wdth" 62;font-weight:800;font-size:clamp(44px,5vw,64px);line-height:1;margin-bottom:10px}
+.proof span{color:var(--muted);font-size:16px;display:block;max-width:30ch}
+@media (max-width:760px){.proof .wrap{grid-template-columns:1fr}.proof div.cell + div.cell{padding-left:0;border-left:0;border-top:1px solid var(--line)}}
+
+/* sections */
+section.s{padding:clamp(80px,12vw,150px) 0}
+.split{display:grid;grid-template-columns:5fr 7fr;gap:clamp(32px,6vw,96px);align-items:start}
+@media (max-width:900px){.split{grid-template-columns:1fr}}
+.points{list-style:none;margin:0;padding:0;display:grid;gap:30px}
+.points li{padding-left:26px;position:relative}
+.points li::before{content:"";position:absolute;left:0;top:9px;width:12px;height:12px;border-radius:50%;background:var(--stop)}
+.points.ok li::before{background:var(--go)}
+.points p{color:var(--muted);margin:0}
+
+/* steps */
+.steps{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:0;counter-reset:st}
+.steps li{counter-increment:st;padding:0 24px 0 0;position:relative}
+.steps li::before{content:counter(st);display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;border:1.5px solid var(--paint);font-variation-settings:"wdth" 70;font-weight:750;font-size:20px;margin-bottom:22px;background:var(--asphalt);position:relative;z-index:1}
+.steps li::after{content:"";position:absolute;top:22px;left:44px;right:0;border-top:2px dashed rgba(238,236,230,.28)}
+.steps li:last-child::after{display:none}
+.steps p{color:var(--muted);font-size:16px;margin:0}
+@media (max-width:900px){.steps{grid-template-columns:1fr 1fr;row-gap:40px}.steps li::after{display:none}}
+@media (max-width:520px){.steps{grid-template-columns:1fr}}
+.note{margin-top:48px;padding-top:24px;border-top:1px solid var(--line);color:var(--muted);font-size:16px;max-width:70ch}
+
+/* ambulance demo */
+.amb-wrap{background:var(--asphalt-2);border-radius:18px;padding:28px;border:1px solid var(--line)}
+.amb-wrap canvas{width:100%;height:170px;display:block}
+.amb-ctrl{display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;margin-top:18px}
+.amb-ctrl label{font-size:15px;color:var(--muted);display:block;margin-bottom:6px}
+input[type=range]{width:100%;accent-color:var(--kerb)}
+.amb-read{font-variation-settings:"wdth" 62;font-weight:800;font-size:44px;line-height:1;text-align:right}
+.amb-read small{display:block;font-family:inherit;font-variation-settings:"wdth" 100;font-weight:400;font-size:14px;color:var(--muted)}
+.facts{display:flex;gap:40px;margin-top:32px;flex-wrap:wrap}
+.facts div strong{display:block;font-variation-settings:"wdth" 62;font-weight:800;font-size:40px;line-height:1}
+.facts div span{font-size:15px;color:var(--muted)}
+
+/* crossing */
+.cross{background:#EEECE6;color:#1A1E24}
+.cross h2{color:#1A1E24}
+.cross p{color:#3F4650}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:28px 0 30px}
+.chip{font:inherit;font-variation-settings:"wdth" 90;font-weight:600;font-size:15px;padding:10px 16px;border-radius:999px;border:1.5px solid #1A1E24;background:transparent;color:#1A1E24;cursor:pointer}
+.chip[aria-pressed=true]{background:#1A1E24;color:#EEECE6}
+.chip span{opacity:.6;margin-left:6px;font-weight:500}
+.zebra{position:relative;height:200px;border-radius:14px;overflow:hidden;background:#2A2F36}
+.zebra .stripes{position:absolute;inset:34px 0;background:repeating-linear-gradient(90deg,#EEECE6 0 34px,transparent 34px 62px);opacity:.92}
+.zebra .walker{position:absolute;top:50%;left:12px;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:var(--kerb);border:3px solid #1A1E24;box-shadow:0 0 0 4px rgba(242,183,5,.35)}
+.zebra .std{position:absolute;top:10px;bottom:10px;width:0;border-left:3px dashed var(--stop)}
+.zebra .std span{position:absolute;top:-2px;left:8px;font-size:13px;color:#FFC9CB;white-space:nowrap}
+.zebra .clock{position:absolute;right:12px;bottom:6px;z-index:2;background:#2A2F36;padding:0 8px;border-radius:6px;color:#EEECE6;font-variation-settings:"wdth" 62;font-weight:800;font-size:22px}
+.cross-read{display:flex;justify-content:space-between;gap:20px;margin-top:16px;font-size:16px;color:#3F4650;flex-wrap:wrap}
+.cross-read b{color:#1A1E24}
+
+/* trial */
+.timeline{list-style:none;margin:0;padding:0;counter-reset:t}
+.timeline li{counter-increment:t;display:grid;grid-template-columns:56px 1fr;gap:16px;padding:18px 0;border-top:1px solid var(--line)}
+.timeline li::before{content:counter(t);font-variation-settings:"wdth" 62;font-weight:800;font-size:32px;line-height:1;color:var(--faint)}
+.timeline li.done::before{color:var(--go)}
+.timeline li.next::before{color:var(--kerb)}
+.timeline li p{margin:0}
+.timeline li p.small{margin-top:4px}
+.bigstat{font-variation-settings:"wdth" 62;font-weight:800;font-size:clamp(110px,15vw,220px);line-height:.85;margin:0 0 16px;color:var(--go)}
+
+/* recognition */
+.rec{list-style:none;margin:40px 0 0;padding:0;border-bottom:1px solid var(--line)}
+.rec li{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:24px;padding:20px 0;border-top:1px solid var(--line);align-items:baseline}
+.rec li b{font-variation-settings:"wdth" 75;font-weight:700;font-size:clamp(22px,2.2vw,28px);line-height:1.15}
+.rec li span{color:var(--muted);font-size:16px}
+@media (max-width:700px){.rec li{grid-template-columns:1fr;gap:4px}}
+.press{margin-top:28px;color:var(--muted);font-size:16px}
+
+/* roadmap */
+.road{list-style:none;margin:48px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:24px;counter-reset:r}
+.road li{border-top:4px solid var(--faint);padding-top:20px}
+.road li.done{border-color:var(--go)}
+.road li.next{border-color:var(--kerb)}
+.road .tag{display:inline-flex;align-items:center;gap:8px;font-size:14px;color:var(--muted);margin-bottom:10px}
+.road .tag i{width:10px;height:10px;border-radius:50%;background:var(--faint)}
+.road li.done .tag i{background:var(--go)}
+.road li.next .tag i{background:var(--kerb)}
+.road p{color:var(--muted);font-size:16px;margin:0}
+@media (max-width:900px){.road{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.road{grid-template-columns:1fr}}
+
+/* team */
+.team{list-style:none;margin:40px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.team li{padding:26px 24px 26px 0;border-top:1px solid var(--line)}
+.team b{display:block;font-variation-settings:"wdth" 80;font-weight:700;font-size:22px;line-height:1.2}
+.team span{color:var(--muted);font-size:16px;display:block;margin-top:2px}
+.team a{font-size:15px;color:var(--kerb);text-underline-offset:3px;display:inline-block;margin-top:6px}
+@media (max-width:860px){.team{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.team{grid-template-columns:1fr}}
+.mentor{margin-top:28px;color:var(--muted);font-size:16px}
+
+/* contact */
+.contact{background:var(--kerb);color:#1A1E24}
+.contact h2{color:#1A1E24;max-width:14ch}
+.contact p{color:#3A3410}
+.contact .btn{border-color:#1A1E24;color:#1A1E24}
+.contact .btn:hover{background:#1A1E24;color:var(--kerb)}
+.contact .btn.dark{background:#1A1E24;color:var(--kerb)}
+.contact .btn.dark:hover{background:transparent;color:#1A1E24}
+footer{padding:36px 0;color:var(--faint);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 </style>
 </head>
 <body>
 
-<nav class="nav" aria-label="Main">
+<header class="nav" id="nav">
   <div class="wrap">
-    <a class="brand" href="#top">
-      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#2b3038"/><rect x="12.5" width="7" height="32" fill="#16191d"/><rect y="12.5" width="32" height="7" fill="#16191d"/><circle cx="16" cy="16" r="4.2" fill="#22b35e"/></svg>
+    <a class="brand" href="#top" aria-label="Urban Pulse AI home">
+      <svg width="16" height="30" viewBox="0 0 16 30" aria-hidden="true"><rect width="16" height="30" rx="4" fill="#2C323A"/><circle cx="8" cy="7" r="3.4" fill="#E5484D"/><circle cx="8" cy="15" r="3.4" fill="#F2B705"/><circle cx="8" cy="23" r="3.4" fill="#22C55E"/></svg>
       Urban Pulse AI
     </a>
     <ul>
       <li><a href="#how">How it works</a></li>
-      <li><a href="#ambulance">Ambulance</a></li>
+      <li><a href="#ambulance">Ambulance priority</a></li>
       <li><a href="#trial">Field trial</a></li>
       <li><a href="#team">Team</a></li>
     </ul>
-    <a class="btn btn-go" href="#contact">Contact</a>
-  </div>
-</nav>
-
-<header class="hero" id="top">
-  <div class="wrap hero-grid">
-    <div>
-      <h1>Traffic signals that count what is actually on the road.</h1>
-      <p class="sub">Urban Pulse AI reads every approach of a junction, from autos and two-wheelers to cars and buses. It gives each road the green time it needs and clears the queue ahead of an ambulance before it arrives. Built and field-tested in Mysuru.</p>
-      <div class="cta">
-        <a class="btn btn-go" href="#how">See how it works</a>
-        <a class="btn btn-line" href="#contact">Talk to us</a>
-      </div>
-      <ul class="proof">
-        <li><b>&gt;95%</b>of vehicles detected, checked against a police manual count at VV Puram</li>
-        <li><b>50 ms</b>to read a camera frame on the junction's own edge GPU</li>
-        <li><b>37/37</b>hardware test points passed with zero failures</li>
-      </ul>
-    </div>
-
-    <div class="sim">
-      <div class="sim-frame">
-        <canvas id="junction" aria-label="Animated simulation of a four-way junction where signal green time follows the size of each queue and an ambulance gets its road cleared"></canvas>
-        <div class="live"><i></i>Live simulation</div>
-        <div class="panel" aria-live="off">
-          <div class="panel-head"><span>Queue on each road and its green time</span><span id="cyc">Cycle 120 s</span></div>
-          <div class="rows">
-          <div class="row" data-r="0"><i class="dot"></i><span class="name">North</span><span class="g-s">0</span><span class="bar"><span></span></span></div>
-          <div class="row" data-r="1"><i class="dot"></i><span class="name">East</span><span class="g-s">0</span><span class="bar"><span></span></span></div>
-          <div class="row" data-r="2"><i class="dot"></i><span class="name">South</span><span class="g-s">0</span><span class="bar"><span></span></span></div>
-          <div class="row" data-r="3"><i class="dot"></i><span class="name">West</span><span class="g-s">0</span><span class="bar"><span></span></span></div>
-          </div>
-          <div class="amb" id="ambBox">No ambulance right now. One will appear shortly.</div>
-        </div>
-      </div>
-      <p class="sim-note">This runs our signal timing rules at 6× speed. Bars show the queue on each road. The number is that road's green time this cycle. <button class="sim-ctrl" id="simToggle" type="button">Pause</button></p>
-    </div>
+    <a class="btn kerb sm" href="#contact">Contact us</a>
   </div>
 </header>
 
-<div class="lane" aria-hidden="true"></div>
-
-<section class="band">
-  <div class="wrap">
-    <div class="problem-head">
-      <h2>Most Indian signals still run on a timer, not on traffic.</h2>
-      <p class="muted">Fixed cycles hand out the same green whether a road is packed or empty. Where signals do adapt, the sensors usually know a lane is occupied, not whether it holds two bikes or a bus.</p>
+<main id="top">
+<section class="hero" aria-label="Introduction">
+  <canvas id="junction" role="img" aria-label="Animated top-down view of a four-way junction at night. Vehicles queue on each road and the signals give longer green to the busier roads."></canvas>
+  <div class="wrap hero-text">
+    <h1 class="display">Signals that read the road.</h1>
+    <p class="lede">Urban Pulse AI counts every vehicle waiting at a junction, from two-wheelers and autos to cars and buses, and gives each road the green it needs. When an ambulance is coming, it clears the queue in front of it first.</p>
+    <div class="ctas">
+      <a class="btn kerb" href="#how">See how it works</a>
+      <a class="btn" href="#contact">Contact us</a>
     </div>
-    <div class="three">
-      <div><h3>Green goes to empty roads</h3><p class="muted">Queues build on the busy approaches every cycle while an empty road sits on green.</p></div>
-      <div><h3>Ambulances wait behind queues</h3><p class="muted">Priority systems know an ambulance is coming. They don't know how long the queue in front of it takes to clear.</p></div>
-      <div><h3>Crossings are too short for some people</h3><p class="muted">One fixed pedestrian phase doesn't fit wheelchair users, elderly people or people who are blind.</p></div>
+  </div>
+  <div class="panel" aria-live="polite">
+    <div class="panel-head"><span>Live junction</span><b id="clk">Cycle 0 s</b></div>
+    <ul class="rows" id="rows"></ul>
+    <div class="status" id="status">Signals follow the queues.</div>
+    <div class="panel-actions">
+      <button class="btn kerb sm" id="sendAmb" type="button">Send an ambulance</button>
+      <button class="btn sm" id="pause" type="button" aria-pressed="false">Pause</button>
     </div>
   </div>
 </section>
 
-<section class="band concrete" id="how">
+<div class="proof">
   <div class="wrap">
-    <h2>From camera to signal in four steps</h2>
-    <p class="muted" style="margin-top:18px">Each junction makes its own decisions on site, with no dependence on the cloud. The AI decides how much green each road needs. The safety rules of the signal are enforced in hardware.</p>
+    <div class="cell"><strong>&gt;95%</strong><span>of vehicles detected, against a police officer's manual count at VV Puram, Mysuru</span></div>
+    <div class="cell"><strong>37 of 37</strong><span>hardware test points passed on the signal controller</span></div>
+    <div class="cell"><strong>8 of 8</strong><span>ambulance pre-emptions in testing, and 2 of 2 back-to-back ambulances handled</span></div>
+  </div>
+</div>
+
+<section class="s" id="problem">
+  <div class="wrap split">
+    <div>
+      <h2>Most junctions still run on a clock.</h2>
+      <p class="lede">A fixed-time signal gives the same green whether a road is packed or empty. Where signals do adapt, the sensor usually knows a lane is occupied, not whether it holds two bikes or a bus.</p>
+    </div>
+    <ul class="points">
+      <li><h3>Green goes to empty roads</h3><p>Queues build on the busy approaches every cycle while an empty road sits on green.</p></li>
+      <li><h3>Ambulances wait behind the queue</h3><p>Priority systems can know an ambulance is coming. They don't know how long the traffic in front of it needs to clear.</p></li>
+      <li><h3>One crossing time for everyone</h3><p>A single pedestrian phase is too short for many wheelchair users, elderly people and people who are blind.</p></li>
+    </ul>
+  </div>
+</section>
+
+<section class="s" id="how" style="padding-top:0">
+  <div class="wrap">
+    <h2>From camera to signal, at the junction itself.</h2>
+    <p class="lede">Every decision is made on site, so the junction keeps working without the cloud. AI decides how much green each road needs; the signal's safety rules live in hardware.</p>
     <ol class="steps">
-      <li><h3>A camera on every road</h3><p class="muted">One camera watches each approach to the junction.</p></li>
-      <li><h3>AI trained on Indian roads</h3><p class="muted">A YOLOv11 model fine-tuned on Indian traffic runs on an NVIDIA Jetson and identifies every vehicle.</p></li>
-      <li><h3>Demand is weighed</h3><p class="muted">Each vehicle counts by the road space it takes, so a bus outweighs a bike.</p></li>
-      <li><h3>FPGA runs the signal</h3><p class="muted">Green times are shared by demand, and safe amber and all-red phases are enforced in FPGA logic.</p></li>
+      <li><h3>A camera on every road</h3><p>One camera watches each approach to the junction.</p></li>
+      <li><h3>AI trained on Indian traffic</h3><p>A YOLOv11 detector fine-tuned on Indian road data runs on an NVIDIA Jetson and tells autos, two-wheelers, cars, buses and trucks apart.</p></li>
+      <li><h3>Demand is weighed</h3><p>Each vehicle counts by the road space it takes, so a bus counts for more than a bike.</p></li>
+      <li><h3>FPGA runs the signal</h3><p>Green time is shared by demand. Amber and all-red phases are enforced in FPGA logic, so a software fault can't produce an unsafe signal.</p></li>
     </ol>
-    <div class="weights" aria-label="Vehicle weights">
-      <em>Weights used:</em>
-      <span>Bike<b>1</b></span><span>Car<b>2</b></span><span>Auto<b>3</b></span><span>Bus<b>6</b></span><span>Truck<b>6</b></span>
-    </div>
+    <p class="note">The camera frame is read on the junction's own GPU in about 50 ms. If the camera link drops, the junction keeps its last safe timings; if the controller overheats or loses its inputs, it falls back to a fixed-time cycle. Every road gets at least 10 seconds of green in each cycle.</p>
   </div>
 </section>
 
-<section class="band dark" id="ambulance">
-  <div class="wrap amb-grid">
+<section class="s" id="ambulance" style="padding-top:0">
+  <div class="wrap split">
     <div>
-      <h2>Ambulance priority that measures the queue first</h2>
-      <p class="muted">A longer queue takes longer to clear. Urban Pulse AI measures the traffic in front of the ambulance and starts clearing that road early enough for it to be empty when the ambulance gets there.</p>
-      <p class="muted">The hardware then runs a fixed safe sequence: shorten the current green, amber, all-red, then green on the ambulance's road. If that road is already green, it stays green.</p>
+      <h2>The road is clear before the ambulance gets there.</h2>
+      <p class="lede">A longer queue takes longer to clear. Urban Pulse AI measures the traffic in front of the ambulance and starts clearing that road early enough for it to be empty on arrival.</p>
+      <p class="small">The hardware then runs a fixed safe sequence: shorten the current green, amber, all-red, then green on the ambulance's road. If that road is already green, it stays green.</p>
       <div class="facts">
-        <div><b>8/8</b><span>pre-emptions in testing</span></div>
-        <div><b>2/2</b><span>back-to-back ambulances</span></div>
+        <div><strong>8 of 8</strong><span>pre-emptions in testing</span></div>
+        <div><strong>2 of 2</strong><span>back-to-back ambulances</span></div>
       </div>
     </div>
-    <div class="calc">
-      <label for="peu">Traffic queued ahead of the ambulance</label>
-      <p class="hint">Drag to change the queue. Each block is one vehicle.</p>
-      <input type="range" id="peu" min="0" max="200" step="2" value="80">
-      <div class="queue" id="queueViz" aria-hidden="true"></div>
-      <div class="out">
-        <div><b id="peuOut">80</b><span>PEU queued on that road</span></div>
-        <div><b class="hot" id="tOut">52 s</b><span>before arrival, clearing starts</span></div>
+    <div class="amb-wrap">
+      <canvas id="ambCanvas" role="img" aria-label="A road with a queue of vehicles before the junction and an ambulance approaching. A marker shows where clearing starts; it moves further back as the queue grows."></canvas>
+      <div class="amb-ctrl">
+        <div>
+          <label for="qlen">Vehicles queued ahead of the ambulance: <b id="qval">14</b></label>
+          <input id="qlen" type="range" min="0" max="30" value="14">
+        </div>
+        <div class="amb-read" id="ambRead">Earlier<small>clearing starts</small></div>
       </div>
-      <p class="formula">Rule in the controller: <strong>start when ETA ≤ PEU ÷ 2 + 12 s</strong></p>
     </div>
   </div>
 </section>
 
-<section class="band">
-  <div class="wrap feat">
+<section class="s cross" id="crossing">
+  <div class="wrap split">
     <div>
-      <h2>Crossing time that fits the person crossing</h2>
-      <p class="muted">A pedestrian taps an RFID card at the crossing. The signal reads what kind of help they need and holds the crossing phase for that long, instead of the standard 12 seconds.</p>
-      <div class="crossing" aria-label="Crossing time by card type">
-        <div class="cr base"><span>Standard</span><span class="track"><span style="width:46%"></span></span><b>12 s</b></div>
-        <div class="cr"><span>Deaf</span><span class="track"><span style="width:58%"></span></span><b>15 s</b></div>
-        <div class="cr"><span>Elderly</span><span class="track"><span style="width:69%"></span></span><b>18 s</b></div>
-        <div class="cr"><span>Blind</span><span class="track"><span style="width:77%"></span></span><b>20 s</b></div>
-        <div class="cr"><span>Crutches</span><span class="track"><span style="width:85%"></span></span><b>22 s</b></div>
-        <div class="cr"><span>Wheelchair</span><span class="track"><span style="width:96%"></span></span><b>25 s</b></div>
-        <div class="cr"><span>Walker</span><span class="track"><span style="width:100%"></span></span><b>26 s</b></div>
-      </div>
+      <h2>Crossing time that fits the person crossing.</h2>
+      <p class="lede" style="color:#3F4650">A pedestrian taps an RFID card at the crossing. The signal reads what help they need and holds the crossing for that long, instead of the standard 12 seconds.</p>
     </div>
-    <div class="side">
-      <div><h3>Keeps working when something fails</h3><p class="muted">If the camera link drops, the junction keeps its last safe timings. If the controller overheats or loses its inputs, it falls back to a fixed-time cycle.</p></div>
-      <div><h3>Fair to every road</h3><p class="muted">Every road gets at least 10 seconds of green in each cycle, and the cycle grows from 120 to at most 180 seconds as traffic builds.</p></div>
-      <div><h3>Designed for tier-2 cities</h3><p class="muted">The edge hardware sits at the junction and the city owns it. We maintain it under a service contract.</p></div>
-    </div>
-  </div>
-</section>
-
-<div class="lane" aria-hidden="true"></div>
-
-<section class="band" id="trial">
-  <div class="wrap trial">
-    <div class="giant">&gt;95%<small>of vehicles detected, under 5% missed, checked against a police manual count</small></div>
     <div>
-      <h2>Tested on a live Mysuru junction</h2>
-      <p class="muted">With permission from Mysuru City Traffic Police, we mounted cameras on the poles at the VV Puram junction and ran the system alongside the existing signal. A police officer counted the vehicles by hand, and we compared that count with the system's.</p>
-      <ul class="timeline">
-        <li>Demo to the DCP's office, who placed the VV Puram Traffic PSI in charge of the trial</li>
-        <li>Trial letter countersigned by the PSI, VV Puram Traffic Police Station</li>
-        <li>Shadow trial completed and field trial report submitted to the DCP</li>
-        <li class="next">Next: Urban Pulse AI in live control of Mysuru junctions</li>
-      </ul>
+      <div class="chips" role="group" aria-label="Choose who is crossing" id="chips"></div>
+      <div class="zebra" aria-hidden="true">
+        <div class="stripes"></div>
+        <div class="std" id="std"><span>Standard 12 s ends here</span></div>
+        <div class="walker" id="walker"></div>
+        <div class="clock" id="zclock">0 s</div>
+      </div>
+      <div class="cross-read" aria-live="polite"><span id="crossText">Choose who is crossing to see the walk.</span><button class="chip" id="replay" type="button">Replay</button></div>
     </div>
   </div>
 </section>
 
-<section class="band concrete">
+<section class="s" id="trial">
+  <div class="wrap split">
+    <div>
+      <p class="bigstat">&gt;95%</p>
+      <h2>Tested on a live Mysuru junction.</h2>
+      <p class="lede">With permission from Mysuru City Traffic Police, we mounted cameras on the poles at VV Puram and ran the system alongside the existing signal. A police officer counted the vehicles by hand and we compared his count with ours: more than 95% detected, under 5% missed.</p>
+    </div>
+    <ol class="timeline">
+      <li class="done"><div><p>Demo to the DCP's office</p><p class="small">The DCP placed the VV Puram Traffic PSI in charge of the trial.</p></div></li>
+      <li class="done"><div><p>Trial letter countersigned</p><p class="small">By the PSI, VV Puram Traffic Police Station.</p></div></li>
+      <li class="done"><div><p>Cameras on the junction poles</p><p class="small">Live detection ran beside the existing signal, without controlling it.</p></div></li>
+      <li class="done"><div><p>Field trial report submitted to the DCP</p><p class="small">Detection checked against the police manual count.</p></div></li>
+      <li class="next"><div><p>Next: live control of Mysuru junctions</p><p class="small">Measured against the existing signals on the same roads.</p></div></li>
+    </ol>
+  </div>
+</section>
+
+<section class="s" id="recognition" style="padding-top:0">
   <div class="wrap">
     <h2>Recognition and funding</h2>
-    <div class="rec">
-      <div><b>Runner-up, TiE Mysuru</b><span>Chapter final, 2026</span></div>
-      <div><b>Top 7, Together 7.0</b><span>Indo-Canada programme with TiE Toronto and the Schulich School of Business</span></div>
-      <div><b>NIE-CRD research grants</b><span>Faculty and student research funding, 2026–27</span></div>
-      <div><b>First prize, Hardware Project Expo</b><span>NIE Student Research Symposium 2026</span></div>
-      <div><b>Third place, SRUJANA 2026</b><span>Science model competition</span></div>
-      <div><b>Stage 2 shortlist, Vishwakarma Awards</b><span>Sustainable Cities theme, 2026–27</span></div>
-    </div>
+    <ul class="rec">
+      <li><b>First place, MakeForMysuru</b><span>Titan Design Impact Movement with inUnity. Won the Mysuru round of about 50 teams; selected for the national round.</span></li>
+      <li><b>Runner-up, TiE Mysuru</b><span>Chapter final, 2026. 81 teams from 12 institutions.</span></li>
+      <li><b>Top 7, Together 7.0</b><span>Indo-Canada programme with TiE Toronto and the Schulich School of Business.</span></li>
+      <li><b>Stage 3, Vishwakarma Awards</b><span>Sustainable Cities theme, 2026–27.</span></li>
+      <li><b>Shortlisted, NLDSL DigiTwin Grand Challenge</b><span>Stage 2, 2026.</span></li>
+      <li><b>Stage 2, IIT Madras E-Summit '27 BootCamp</b><span>Selected for Stage 2, 2026.</span></li>
+      <li><b>First prize, Hardware Project Expo</b><span>NIE Student Research Symposium 2026.</span></li>
+      <li><b>Third place, SRUJANA 2026</b><span>Science model competition.</span></li>
+      <li><b>NIE-CRD research grants</b><span>Faculty and student research funding, 2026–27.</span></li>
+    </ul>
+    <p class="press">In the news: Star of Mysore (17 November 2026) and 92.7 BIG FM Mysuru (1 November 2026).</p>
   </div>
 </section>
 
-<section class="band">
+<section class="s" id="next" style="padding-top:0">
   <div class="wrap">
-    <h2>From one junction to a whole city</h2>
-    <p class="muted" style="margin-top:18px">Signal control is the first layer. The same cameras and edge hardware at each junction can give a city much more.</p>
-    <div class="road">
-      <div class="stage done"><div class="sig"><i></i></div><small>Done</small><h3>Working controller</h3><p>Four-road controller verified on hardware, with a detector trained on Indian traffic.</p></div>
-      <div class="stage done"><div class="sig"><i></i></div><small>Done</small><h3>Field trial</h3><p>Shadow trial at VV Puram with Mysuru Traffic Police.</p></div>
-      <div class="stage next"><div class="sig"><i></i></div><small>Next</small><h3>Live pilot</h3><p>Live control at several Mysuru junctions, measured against the existing signals.</p></div>
-      <div class="stage idea"><div class="sig"><i></i></div><small>Planned</small><h3>City platform</h3><p>A live junction view for officials, coordinated corridors, and traffic insights from junction data.</p></div>
-    </div>
+    <h2>From one junction to a whole city.</h2>
+    <p class="lede">Signal control is the first layer. The same cameras and edge hardware at every junction can give a city much more.</p>
+    <ol class="road">
+      <li class="done"><span class="tag"><i></i>Done</span><h3>Working controller</h3><p>Four-road controller verified on hardware, with a detector trained on Indian traffic.</p></li>
+      <li class="done"><span class="tag"><i></i>Done</span><h3>Field trial</h3><p>Shadow trial at VV Puram with Mysuru Traffic Police.</p></li>
+      <li class="next"><span class="tag"><i></i>Next</span><h3>Live pilot</h3><p>Live control at several Mysuru junctions, compared with the existing signals.</p></li>
+      <li><span class="tag"><i></i>Planned</span><h3>City platform</h3><p>A live junction view for officials, coordinated corridors, and insight into what traffic each area carries.</p></li>
+    </ol>
   </div>
 </section>
 
-<section class="band concrete" id="team">
+<section class="s" id="team" style="padding-top:0">
   <div class="wrap">
     <h2>The team</h2>
-    <p class="muted" style="margin-top:18px">Students in Electronics, Computer Science and Mechanical Engineering at The National Institute of Engineering, Mysuru.</p>
-    <div class="team">
-      <div class="person"><div class="ini">AN</div><b>Amaresh M. Nagali</b><span>Founder, hardware and systems</span><a href="https://linkedin.com/in/amaresh-m-nagali-75b087202" target="_blank" rel="noopener">LinkedIn</a></div>
-      <div class="person"><div class="ini">AK</div><b>Anirudh Krishna</b><span>AI and software</span><a href="https://linkedin.com/in/anirudh-krishna-4437bb389" target="_blank" rel="noopener">LinkedIn</a></div>
-      <div class="person"><div class="ini">CM</div><b>Channaveeresh R Mathapati</b><span>Electronics</span></div>
-      <div class="person"><div class="ini">AR</div><b>Antara Ray</b><span>Mechanical design</span></div>
-      <div class="person"><div class="ini">AK</div><b>Aditya S Kalluraya</b><span>Electronics</span></div>
-    </div>
-    <p class="mentor">Faculty mentor: <b>Dr. S. Parameshwara</b>, Professor, Department of Electronics and Communication Engineering, NIE Mysuru</p>
+    <p class="lede">Engineering students in Electronics, Computer Science and Mechanical Engineering at The National Institute of Engineering, Mysuru.</p>
+    <ul class="team">
+      <li><b>Amaresh M. Nagali</b><span>Founder, technology</span><a href="https://www.linkedin.com/in/amaresh-m-nagali-75b087202" target="_blank" rel="noopener">LinkedIn</a></li>
+      <li><b>Anirudh Krishna</b><span>AI and software</span><a href="https://www.linkedin.com/in/anirudh-krishna-4437bb389" target="_blank" rel="noopener">LinkedIn</a></li>
+      <li><b>Antara Ray</b><span>External relations and business</span></li>
+      <li><b>Channaveeresh R Mathapati</b><span>Electronics</span></li>
+      <li><b>Aditya S Kalluraya</b><span>Electronics</span></li>
+      <li><b>Gagan Manjunath</b><span>Competitions and events</span><a href="https://www.linkedin.com/in/gagan-manjunath-304a41348" target="_blank" rel="noopener">LinkedIn</a></li>
+    </ul>
+    <p class="mentor">Faculty mentor: Dr. S. Parameshwara, Professor, Department of Electronics and Communication Engineering, NIE Mysuru.</p>
   </div>
 </section>
 
-<section class="band dark" id="contact">
-  <div class="wrap contact-grid contact">
+<section class="s contact" id="contact">
+  <div class="wrap split">
+    <h2>Bring adaptive signals to your city.</h2>
     <div>
-      <h2>Bring adaptive signals to your city</h2>
-      <p>We're looking for city partners, industry collaborators and early funding to move from pilot to live deployment.</p>
-      <a class="mail" href="mailto:amareshmnagali@gmail.com">amareshmnagali@gmail.com</a>
-    </div>
-    <div class="where">
-      <b>Urban Pulse AI</b><br>
-      The National Institute of Engineering<br>
-      Mysuru, Karnataka, India<br><br>
-      <a href="https://linkedin.com/in/amaresh-m-nagali-75b087202" target="_blank" rel="noopener" style="color:#fff;font-weight:700">Amaresh on LinkedIn</a>
+      <p class="lede" style="color:#3A3410">We're looking for city partners, industry collaborators and early funding to move from pilot to live control.</p>
+      <div class="ctas" style="display:flex;gap:12px;flex-wrap:wrap;margin-top:24px">
+        <a class="btn dark" href="mailto:amareshmnagali@gmail.com">Email us</a>
+        <a class="btn" href="https://www.linkedin.com/in/amaresh-m-nagali-75b087202" target="_blank" rel="noopener">Message Amaresh on LinkedIn</a>
+      </div>
+      <p class="small" style="color:#3A3410;margin-top:20px">amareshmnagali@gmail.com · The National Institute of Engineering, Mysuru, Karnataka</p>
     </div>
   </div>
 </section>
+</main>
 
 <footer>
-  <div class="wrap">
-    <span>© 2026 Urban Pulse AI</span>
-    <span>Built in Mysuru, India</span>
-  </div>
+  <div class="wrap"><span>© 2026 Urban Pulse AI</span><span>Built in Mysuru, India</span></div>
 </footer>
 
 <script>
-/* ================= Junction simulation =================
-   Left-hand traffic. One road green at a time (round robin N,E,S,W).
-   Greens per cycle follow the controller rule:
-     cycle = clamp(120 + 0.5*max(0,total-100), 120, 180)
-     green_i = max(10, peu_i * (cycle-20) / total)
-   Amber 3 s, all-red 2 s. Ambulance: start when ETA <= floor(PEU/2)+12.
-   Times are real seconds; the sim runs SPEED x faster. */
-(function(){
-  var cv=document.getElementById('junction'), ctx=cv.getContext('2d');
-  var SPEED=6, AMBER=3, ALLRED=2;
-  var reduce=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var W,H,k,cx,cy,RH,OFF,STOP,R,ZONE;
-  var ARMS=[{n:'North',d:[0,1]},{n:'East',d:[-1,0]},{n:'South',d:[0,-1]},{n:'West',d:[1,0]}];
-  ARMS.forEach(function(a){a.p=[a.d[1],-a.d[0]];});   // left of travel direction
-  var TYPES={
-    bike:{len:9,wid:4,peu:1,cols:['#e8ebef','#ff7a6b','#6aa6ff','#ffd166']},
-    car:{len:16,wid:8,peu:2,cols:['#f3f4f6','#d64541','#4b7bd1','#a7b0ba','#ffffff','#5c6670']},
-    auto:{len:12,wid:8,peu:3,cols:['#f2c230']},
-    bus:{len:32,wid:10,peu:6,cols:['#c8372d','#3a6ea5']},
-    truck:{len:26,wid:10,peu:6,cols:['#e28b1c']},
-    amb:{len:18,wid:9,peu:0,cols:['#ffffff']}
-  };
-  var MIX=[['bike',.38],['car',.3],['auto',.2],['bus',.07],['truck',.05]];
-  var veh=[], t=0, rates=[.9,.35,.75,.3], spawnAcc=[0,0,0,0];
-  var ctl={phase:'green',road:0,timer:10,greens:[30,30,30,30],cycle:120,emgHold:false};
-  var emg={on:false,next:14,road:0,eta:0,veh:null,trig:false,done:false,hold:0};
-  var trees=[];
+(() => {
+"use strict";
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function size(){
-    var r=cv.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
-    W=r.width; H=r.height||r.width;
-    cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0);
-    k=Math.min(W,H)/520; cx=W/2; cy=H/2;
-    RH=34*k; OFF=17*k; STOP=RH+16*k; R=Math.max(W,H)/2+60*k; ZONE=190*k;
-    trees=[]; var seed=7;
-    function rnd(){seed=(seed*9301+49297)%233280;return seed/233280;}
-    for(var i=0;i<26;i++){
-      var qx=rnd()<.5?-1:1, qy=rnd()<.5?-1:1;
-      var x=cx+qx*(RH+22*k+rnd()*(W/2-RH-30*k)), y=cy+qy*(RH+22*k+rnd()*(H/2-RH-30*k));
-      trees.push([x,y,(5+rnd()*7)*k]);
-    }
-  }
-  function stopS(){return R-STOP;}
-  function pos(v){var a=ARMS[v.arm];return [cx-a.d[0]*R+a.p[0]*OFF+a.d[0]*v.s, cy-a.d[1]*R+a.p[1]*OFF+a.d[1]*v.s];}
-  function pick(){var r=Math.random(),c=0;for(var i=0;i<MIX.length;i++){c+=MIX[i][1];if(r<c)return MIX[i][0];}return 'car';}
-  function spawn(arm,type){
-    var T=TYPES[type], len=T.len*k, minS=Infinity, last=null;
-    veh.forEach(function(v){if(v.arm===arm&&v.s<minS){minS=v.s;last=v;}});
-    if(last&&(last.s-last.len/2)<len+10*k) return null;
-    var v={arm:arm,type:type,len:len,wid:T.wid*k,peu:T.peu,s:len/2,v:0,
-      vmax:(type==='amb'?95:type==='bike'?92:type==='bus'||type==='truck'?70:80)*k,
-      col:T.cols[Math.floor(Math.random()*T.cols.length)]};
-    veh.push(v); return v;
-  }
-  function queuePEU(arm){
-    var S=stopS(),sum=0;
-    veh.forEach(function(v){var f=v.s+v.len/2; if(v.arm===arm&&f<=S+1&&f>=S-ZONE)sum+=v.peu;});
-    return sum;
-  }
-  function computeGreens(){
-    var q=[0,1,2,3].map(queuePEU), tot=q.reduce(function(a,b){return a+b;},0);
-    ctl.cycle=Math.min(180,Math.max(120,120+0.5*Math.max(0,tot-100)));
-    var avail=ctl.cycle-20;
-    ctl.greens=q.map(function(p){return tot>0?Math.max(10,Math.round(p*avail/tot)):Math.round(avail/4);});
-  }
-  function light(arm){
-    if(ctl.road!==arm) return 'R';
-    return ctl.phase==='green'?'G':ctl.phase==='amber'?'A':'R';
-  }
-  function nextGreen(){
-    if(emg.on&&emg.trig&&!emg.done){ctl.road=emg.road;ctl.phase='green';ctl.timer=1e9;ctl.emgHold=true;return;}
-    if(ctl.resume!=null){ctl.road=ctl.resume;ctl.resume=null;computeGreens();}
-    else{ctl.road=(ctl.road+1)%4; if(ctl.road===0)computeGreens();}
-    ctl.phase='green';ctl.timer=ctl.greens[ctl.road];
-  }
-  function stepCtl(rdt){
-    ctl.timer-=rdt;
-    if(ctl.timer>0) return;
-    if(ctl.phase==='green'){ctl.phase='amber';ctl.timer=AMBER;}
-    else if(ctl.phase==='amber'){ctl.phase='allred';ctl.timer=ALLRED;}
-    else nextGreen();
-  }
-  function stepEmg(dt,rdt){
-    if(!emg.on){
-      emg.next-=dt;
-      if(emg.next<=0){
-        var q=[0,1,2,3].map(queuePEU), best=0;
-        for(var i=1;i<4;i++) if(q[i]>q[best]) best=i;
-        emg={on:true,road:best,eta:55,veh:null,trig:false,done:false,hold:0,next:0};
-      }
-      return;
-    }
-    var S=stopS();
-    if(!emg.veh){
-      emg.eta-=rdt;
-      var travel=(S-9*k)/(95*k)*SPEED;
-      if(emg.eta<=travel){emg.veh=spawn(emg.road,'amb'); if(!emg.veh) emg.eta=travel;}
-    } else {
-      var f=emg.veh.s+emg.veh.len/2;
-      emg.eta=Math.max(0,(S-f)/emg.veh.vmax*SPEED);
-    }
-    var thr=Math.floor(queuePEU(emg.road)/2)+12;
-    emg.thr=thr;
-    if(!emg.trig&&emg.eta<=thr){
-      emg.trig=true;
-      if(ctl.phase==='green'){
-        if(ctl.road===emg.road){ctl.timer=1e9;ctl.emgHold=true;}
-        else {ctl.phase='amber';ctl.timer=AMBER;}
+/* ---------- nav ---------- */
+const nav = document.getElementById("nav");
+const onScroll = () => nav.classList.toggle("solid", scrollY > 40);
+addEventListener("scroll", onScroll, {passive:true}); onScroll();
+
+/* ---------- junction simulation ---------- */
+const cv = document.getElementById("junction");
+const ctx = cv.getContext("2d");
+const ROADS = ["N","E","S","W"];
+const NAMES = {N:"North",E:"East",S:"South",W:"West"};
+const W8 = {bike:1, car:2, auto:3, bus:6, truck:6, amb:2};
+const TYPES = [["bike",.38],["car",.30],["auto",.19],["bus",.07],["truck",.06]];
+const CAR_COLS = ["#E9E7E1","#B9BEC5","#7C838C","#C23B3B","#2F5D9E","#3B3F46","#D7CFC0"];
+let W=0,H=0,DPR=1,cx=0,cy=0,RW=44,L=22,k=1,G={};
+let blocks=[], trees=[], lights=[];
+const sim = {veh:{N:[],E:[],S:[],W:[]}, phase:"G", road:0, t:0, dur:20, greens:{N:0,E:0,S:0,W:0},
+  cycle:0, amb:null, ambPending:null, hold:false, rate:{N:.9,E:.5,S:.75,W:.35}, simTime:0, paused:false};
+
+function rnd(a,b){return a+Math.random()*(b-a)}
+function pickType(){let r=Math.random(),acc=0;for(const [t,p] of TYPES){acc+=p;if(r<acc)return t}return "car"}
+
+function layout(){
+  const r = cv.getBoundingClientRect();
+  DPR = Math.min(2, devicePixelRatio||1);
+  W = r.width; H = r.height;
+  cv.width = Math.round(W*DPR); cv.height = Math.round(H*DPR);
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const wide = W > 860;
+  cx = wide ? W*0.66 : W*0.5; cy = wide ? H*0.46 : H*0.5;
+  RW = Math.max(30, Math.min(56, Math.min(W,H)*0.062)); L = RW*0.5; k = RW/44;
+  G = {N:cy+80, S:H-cy+80, E:W-cx+80, W:cx+80};
+  // city blocks
+  blocks=[]; trees=[]; lights=[];
+  const quad=[[0,0,cx-RW,cy-RW],[cx+RW,0,W,cy-RW],[0,cy+RW,cx-RW,H],[cx+RW,cy+RW,W,H]];
+  for(const [x0,y0,x1,y1] of quad){
+    const step=Math.max(70,110*k);
+    for(let x=x0+14;x<x1-20;x+=step){
+      for(let y=y0+14;y<y1-20;y+=step){
+        const w=Math.min(step-18,x1-14-x), h=Math.min(step-18,y1-14-y);
+        if(w<20||h<20)continue;
+        if(Math.random()<.22){for(let i=0;i<3;i++)trees.push([x+rnd(0,w),y+rnd(0,h),rnd(8,16)*k]);continue}
+        blocks.push([x,y,w,h,Math.random()]);
+        if(Math.random()<.5) trees.push([x+rnd(0,w),y+(Math.random()<.5?-6:h+6),rnd(6,11)*k]);
       }
     }
-    if(emg.trig&&!emg.done&&emg.veh&&emg.veh.s>S+2*STOP+emg.veh.len){
-      emg.done=true; ctl.timer=2; ctl.emgHold=false; ctl.resume=(emg.road+1)%4;
-      emg.hold=3;
-    }
-    if(emg.done){emg.hold-=dt; if(emg.hold<=0){emg={on:false,next:12+Math.random()*8};}}
   }
-  function stepVeh(dt){
-    var S=stopS();
-    for(var a=0;a<4;a++){
-      var lane=veh.filter(function(v){return v.arm===a;}).sort(function(p,q){return q.s-p.s;});
-      var L=light(a);
-      for(var i=0;i<lane.length;i++){
-        var v=lane[i], lim=Infinity, front=v.s+v.len/2;
-        if(i>0){var ld=lane[i-1]; lim=(ld.s-ld.len/2)-front-5*k;}
-        if(L!=='G'&&front<=S+.5){
-          if(!(L==='A'&&front>S-6*k)) lim=Math.min(lim,S-front);
+  for(const [sx,sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]) lights.push([cx+sx*(RW+16),cy+sy*(RW+16)]);
+  for(const r of ROADS) for(const v of sim.veh[r]) place(r,v);
+}
+
+function stopS(r){return G[r]-(RW+18)}
+function place(r,v){
+  const s=v.s, D=G[r];
+  if(r==="N"){v.x=cx+L; v.y=cy-D+s; v.a=Math.PI/2}
+  else if(r==="S"){v.x=cx-L; v.y=cy+D-s; v.a=-Math.PI/2}
+  else if(r==="E"){v.y=cy+L; v.x=cx+D-s; v.a=Math.PI}
+  else {v.y=cy-L; v.x=cx-D+s; v.a=0}
+}
+function mkVeh(type){
+  const dims={bike:[10,4],car:[17,8.5],auto:[13,8],bus:[34,10.5],truck:[28,10],amb:[20,9.5]}[type];
+  const vmax={bike:95,car:85,auto:70,bus:62,truck:58,amb:110}[type]*k;
+  let col = type==="car"?CAR_COLS[Math.floor(Math.random()*CAR_COLS.length)]:null;
+  return {type,len:dims[0]*k,wid:dims[1]*k,s:-dims[0]*k,v:vmax*.8,vmax,col,passed:false};
+}
+function spawn(r,type){
+  const list=sim.veh[r], last=list[list.length-1];
+  const v=mkVeh(type);
+  if(last && last.s - last.len < 6*k) return false;
+  v.s=0; list.push(v); place(r,v); return true;
+}
+function queueOf(r){
+  let n=0,p=0; const st=stopS(r);
+  for(const v of sim.veh[r]){ if(!v.passed && v.s>st-420*k && v.v<v.vmax*.6){n++;p+=W8[v.type]} }
+  return {n,p};
+}
+function greenFor(i){
+  let total=0; const q={};
+  for(const r of ROADS){q[r]=queueOf(r).p+2; total+=q[r]}
+  const cycle=Math.max(120,Math.min(180,120+0.5*Math.max(0,total-100)));
+  const avail=cycle-20;
+  return Math.max(10,Math.min(60,Math.round(q[ROADS[i]]*avail/total)));
+}
+const SPEEDUP=6; // displayed seconds per real second
+function stepSignal(dt){
+  const ds=dt*SPEEDUP; sim.t+=ds; sim.cycle+=ds;
+  const amb=sim.amb;
+  if(amb){
+    const ar=ROADS.indexOf(amb.road);
+    if(sim.phase==="G" && sim.road===ar){ sim.hold=true; }
+    else if(sim.phase==="G"){ sim.phase="A"; sim.t=0; sim.dur=3; }
+  }
+  if(sim.phase==="G"){
+    if(!sim.hold && sim.t>=sim.dur){sim.phase="A";sim.t=0;sim.dur=3}
+  } else if(sim.phase==="A"){
+    if(sim.t>=sim.dur){sim.phase="R";sim.t=0;sim.dur=2}
+  } else if(sim.phase==="R"){
+    if(sim.t>=sim.dur){
+      if(amb){ sim.road=ROADS.indexOf(amb.road); }
+      else { sim.road=(sim.road+1)%4; if(sim.road===0) sim.cycle=0; }
+      sim.phase="G"; sim.t=0; sim.dur=greenFor(sim.road); sim.greens[ROADS[sim.road]]=sim.dur;
+    }
+  }
+}
+function canGo(r){return sim.phase==="G" && ROADS[sim.road]===r}
+function stepVehicles(dt){
+  for(const r of ROADS){
+    const list=sim.veh[r], st=stopS(r), go=canGo(r), amber=sim.phase==="A"&&ROADS[sim.road]===r;
+    for(let i=0;i<list.length;i++){
+      const v=list[i], lead=list[i-1];
+      let target=Infinity;
+      if(lead) target=lead.s-lead.len-5*k;
+      if(!v.passed){
+        if(!go){
+          const dist=st-v.s;
+          if(!(amber && dist<8*k)) target=Math.min(target,st);
         }
-        v.v=Math.min(v.vmax,v.v+160*k*dt);
-        var mv=Math.min(v.v*dt,Math.max(0,lim));
-        if(mv<v.v*dt) v.v=mv/dt;
-        v.s+=mv;
       }
+      const gap=target-v.s;
+      let want=v.vmax;
+      if(gap<70*k) want=Math.max(0,Math.min(v.vmax,gap*2.2));
+      v.v += Math.max(-260*k,Math.min(120*k,(want-v.v)*4))*dt;
+      if(v.v<0)v.v=0;
+      v.s=Math.min(v.s+v.v*dt,target);
+      if(!v.passed && v.s>st+1) v.passed=true;
+      place(r,v);
     }
-    veh=veh.filter(function(v){return v.s<2*R+v.len;});
-  }
-  function stepSpawn(dt){
-    t+=dt;
-    if(Math.floor(t/45)!==Math.floor((t-dt)/45)){rates=rates.slice(1).concat(rates[0]);}
-    for(var a=0;a<4;a++){
-      spawnAcc[a]+=rates[a]*dt;
-      if(spawnAcc[a]>=1){ if(spawn(a,pick())) spawnAcc[a]-=1; else spawnAcc[a]=1; }
-    }
-  }
-  function step(dt){
-    var rdt=dt*SPEED;
-    stepSpawn(dt); stepEmg(dt,rdt); stepCtl(rdt); stepVeh(dt);
-  }
-
-  /* ---------- drawing ---------- */
-  function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
-  function drawBase(){
-    ctx.fillStyle='#2b3038'; ctx.fillRect(0,0,W,H);
-    // blocks
-    var g=RH+14*k;
-    ctx.fillStyle='#323842';
-    [[0,0,cx-g,cy-g],[cx+g,0,W-cx-g,cy-g],[0,cy+g,cx-g,H-cy-g],[cx+g,cy+g,W-cx-g,H-cy-g]].forEach(function(b){rr(b[0]+6*k,b[1]+6*k,b[2]-12*k,b[3]-12*k,10*k);ctx.fill();});
-    trees.forEach(function(tr){ctx.fillStyle='#2e4a3c';ctx.beginPath();ctx.arc(tr[0],tr[1],tr[2],0,7);ctx.fill();ctx.fillStyle='#3b5e4b';ctx.beginPath();ctx.arc(tr[0]-tr[2]*.25,tr[1]-tr[2]*.25,tr[2]*.55,0,7);ctx.fill();});
-    // footpaths
-    ctx.fillStyle='#3f4650';
-    ctx.fillRect(cx-RH-8*k,0,RH*2+16*k,H); ctx.fillRect(0,cy-RH-8*k,W,RH*2+16*k);
-    // roads
-    ctx.fillStyle='#1b1f24';
-    ctx.fillRect(cx-RH,0,RH*2,H); ctx.fillRect(0,cy-RH,W,RH*2);
-    // counting zones on inbound lanes
-    ctx.fillStyle='rgba(242,194,48,.035)'; ctx.strokeStyle='rgba(242,194,48,.28)'; ctx.lineWidth=1*k; ctx.setLineDash([4*k,4*k]);
-    ARMS.forEach(function(a,i){
-      var x0=cx-a.d[0]*STOP+a.p[0]*OFF, y0=cy-a.d[1]*STOP+a.p[1]*OFF;
-      var x1=x0-a.d[0]*ZONE, y1=y0-a.d[1]*ZONE;
-      var hw=OFF*.95;
-      var bx,by,bw,bh;
-      if(a.d[0]===0){bx=x0-hw;by=Math.min(y0,y1);bw=hw*2;bh=Math.abs(y1-y0);}
-      else{bx=Math.min(x0,x1);by=y0-hw;bw=Math.abs(x1-x0);bh=hw*2;}
-      ctx.fillRect(bx,by,bw,bh); ctx.strokeRect(bx,by,bw,bh);
-    });
-    ctx.setLineDash([]);
-    // centre lines
-    ctx.strokeStyle='rgba(255,255,255,.38)'; ctx.lineWidth=2*k; ctx.setLineDash([12*k,10*k]);
-    ctx.beginPath();
-    ctx.moveTo(cx,0);ctx.lineTo(cx,cy-STOP);ctx.moveTo(cx,cy+STOP);ctx.lineTo(cx,H);
-    ctx.moveTo(0,cy);ctx.lineTo(cx-STOP,cy);ctx.moveTo(cx+STOP,cy);ctx.lineTo(W,cy);
-    ctx.stroke(); ctx.setLineDash([]);
-    // zebra crossings + stop lines
-    ARMS.forEach(function(a){
-      ctx.save(); ctx.translate(cx,cy); ctx.rotate(Math.atan2(a.d[1],a.d[0])-Math.PI/2);
-      // after rotation the arm's approach is along -y
-      ctx.fillStyle='rgba(255,255,255,.55)';
-      for(var x=-RH+3*k;x<RH-3*k;x+=8*k) ctx.fillRect(x,-RH-12*k,4.5*k,10*k);
-      ctx.fillStyle='rgba(255,255,255,.85)';
-      ctx.fillRect(0,-STOP-2*k,RH,2.5*k);   // stop line across inbound half
-      ctx.restore();
-    });
-    // camera markers
-    ARMS.forEach(function(a){
-      var x=cx-a.d[0]*(STOP+ZONE+8*k)+a.p[0]*(RH+10*k), y=cy-a.d[1]*(STOP+ZONE+8*k)+a.p[1]*(RH+10*k);
-      ctx.fillStyle='#14171b'; ctx.beginPath(); ctx.arc(x,y,5*k,0,7); ctx.fill();
-      ctx.fillStyle='#f2c230'; ctx.beginPath(); ctx.arc(x,y,2*k,0,7); ctx.fill();
-    });
-  }
-  function drawSignals(time){
-    ARMS.forEach(function(a,i){
-      var L=light(i);
-      var x=cx-a.d[0]*(STOP+4*k)+a.p[0]*(RH+11*k), y=cy-a.d[1]*(STOP+4*k)+a.p[1]*(RH+11*k);
-      ctx.fillStyle='#0f1114'; rr(x-7*k,y-7*k,14*k,14*k,4*k); ctx.fill();
-      var c=L==='G'?'#22b35e':L==='A'?'#f59e0b':'#e0443a';
-      ctx.shadowColor=c; ctx.shadowBlur=14*k; ctx.fillStyle=c;
-      ctx.beginPath(); ctx.arc(x,y,4.4*k,0,7); ctx.fill(); ctx.shadowBlur=0;
-    });
-  }
-  function drawVeh(v,time){
-    var p=pos(v), a=ARMS[v.arm];
-    ctx.save(); ctx.translate(p[0],p[1]); ctx.rotate(Math.atan2(a.d[1],a.d[0]));
-    var l=v.len, w=v.wid;
-    ctx.fillStyle='rgba(0,0,0,.35)'; rr(-l/2+1.5*k,-w/2+1.5*k,l,w,2.5*k); ctx.fill();
-    if(v.type==='auto'){
-      ctx.fillStyle='#1f7a45'; rr(-l/2,-w/2,l,w,3*k); ctx.fill();
-      ctx.fillStyle='#f2c230'; rr(-l/2,-w/2+1*k,l*.72,w-2*k,2.5*k); ctx.fill();
-    } else if(v.type==='bike'){
-      ctx.fillStyle='#14171b'; rr(-l/2,-1*k,l,2*k,1*k); ctx.fill();
-      ctx.fillStyle=v.col; ctx.beginPath(); ctx.arc(-1*k,0,2.4*k,0,7); ctx.fill();
-    } else if(v.type==='amb'){
-      ctx.fillStyle='#ffffff'; rr(-l/2,-w/2,l,w,3*k); ctx.fill();
-      ctx.fillStyle='#e0443a'; ctx.fillRect(-2*k,-w/2+1.5*k,2.5*k,w-3*k); ctx.fillRect(-4.5*k,-1.2*k,7.5*k,2.4*k);
-      var on=Math.floor(time*6)%2;
-      ctx.fillStyle=on?'#ff3b30':'#3b82f6'; ctx.shadowColor=ctx.fillStyle; ctx.shadowBlur=16*k;
-      ctx.fillRect(l/2-5*k,-w/2,2.5*k,w); ctx.shadowBlur=0;
-    } else {
-      ctx.fillStyle=v.col; rr(-l/2,-w/2,l,w,(v.type==='car'?3:2)*k); ctx.fill();
-      ctx.fillStyle='rgba(20,24,30,.55)';
-      if(v.type==='car'){ctx.fillRect(l/2-6*k,-w/2+1.2*k,2.6*k,w-2.4*k);ctx.fillRect(-l/2+2*k,-w/2+1.4*k,2*k,w-2.8*k);}
-      if(v.type==='bus'){ctx.fillRect(l/2-4*k,-w/2+1*k,2.2*k,w-2*k);ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(-l/2+3*k,-w/2+2*k,l-9*k,w-4*k);}
-      if(v.type==='truck'){ctx.fillStyle='#b86f12';ctx.fillRect(-l/2,-w/2,l*.7,w);}
-    }
-    ctx.restore();
-  }
-  function draw(time){
-    drawBase();
-    veh.forEach(function(v){drawVeh(v,time);});
-    drawSignals(time);
-  }
-
-  /* ---------- panel ---------- */
-  var rows=[].slice.call(document.querySelectorAll('.panel .row')), cyc=document.getElementById('cyc'), ambBox=document.getElementById('ambBox');
-  function panel(){
-    rows.forEach(function(row,i){
-      var L=light(i), q=queuePEU(i);
-      row.querySelector('.dot').className='dot'+(L==='G'?' g':L==='A'?' a':'');
-      row.querySelector('.bar span').style.width=Math.min(100,q/60*100)+'%';
-      var gs=row.querySelector('.g-s');
-      if(L==='G'&&ctl.emgHold){gs.textContent='Hold';}
-      else if(L==='G'){gs.textContent=Math.max(0,Math.ceil(ctl.timer))+' s';}
-      else gs.textContent=ctl.greens[i]+' s';
-      row.classList.toggle('on',L==='G');
-    });
-    cyc.textContent='Cycle '+Math.round(ctl.cycle)+' s';
-    if(emg.on){
-      var nm=ARMS[emg.road].n;
-      if(emg.done) ambBox.innerHTML='<span class="ok">Ambulance through the junction.</span> Normal cycle resumes.';
-      else if(emg.trig) ambBox.innerHTML='<strong>Ambulance, '+nm+' road.</strong> Clearing the queue now, ETA '+Math.ceil(emg.eta)+' s.';
-      else ambBox.innerHTML='<strong>Ambulance coming from '+nm+'.</strong> ETA '+Math.ceil(emg.eta)+' s. Clearing starts at '+(emg.thr||12)+' s.';
-    } else ambBox.textContent='No ambulance right now. Signals follow the queues.';
-  }
-
-  /* ---------- loop ---------- */
-  var running=!reduce, visible=true, last=0, acc=0, ptimer=0, toggle=document.getElementById('simToggle');
-  function frame(ts){
-    if(!last) last=ts;
-    var dt=Math.min(.05,(ts-last)/1000); last=ts;
-    if(running&&visible){ step(dt); draw(ts/1000); ptimer+=dt; if(ptimer>.15){panel();ptimer=0;} }
-    requestAnimationFrame(frame);
-  }
-  size();
-  // warm up so the junction opens busy
-  for(var i=0;i<900;i++) step(1/30);
-  ctl.emgHold=false; emg={on:false,next:3};
-  draw(0); panel();
-  window.addEventListener('resize',function(){var old=k;size(); if(old){var f=k/old; veh.forEach(function(v){v.s*=f;v.len*=f;v.wid*=f;v.vmax*=f;});} draw(0);});
-  if('IntersectionObserver' in window){ new IntersectionObserver(function(e){visible=e[0].isIntersecting;}).observe(cv); }
-  toggle.textContent=running?'Pause':'Play';
-  toggle.addEventListener('click',function(){running=!running;toggle.textContent=running?'Pause':'Play';last=0;});
-  requestAnimationFrame(frame);
-})();
-
-/* ================= Ambulance calculator ================= */
-(function(){
-  var r=document.getElementById('peu'), q=document.getElementById('queueViz'), po=document.getElementById('peuOut'), to=document.getElementById('tOut');
-  var kinds=[[1,10,'#9fb3c8'],[2,18,'#e8ebef'],[3,14,'#f2c230'],[6,32,'#d64541']];
-  function build(p){
-    q.innerHTML=''; var left=p, i=0, pattern=[1,0,2,1,0,1,3,0,1,2];
-    while(left>0){
-      var kd=kinds[pattern[i%pattern.length]]; if(kd[0]>left) kd=kinds[0];
-      var el=document.createElement('i'); el.style.width=kd[1]+'px'; el.style.background=kd[2]; q.appendChild(el);
-      left-=kd[0]; i++;
+    const far=G[{N:"S",S:"N",E:"W",W:"E"}[r]]+G[r];
+    while(list.length && list[0].s>far) {
+      if(sim.amb && list[0]===sim.amb.v){}
+      list.shift();
     }
   }
-  function upd(){
-    var p=+r.value; po.textContent=p; to.textContent=(Math.floor(p/2)+12)+' s';
-    r.style.setProperty('--p',(p/2)+'%'); build(p);
+  if(sim.amb){
+    const v=sim.amb.v;
+    if(v.s>G[sim.amb.road]+RW+20){ sim.amb=null; sim.hold=false; sim.phase="A"; sim.t=0; sim.dur=3; setStatus(); }
   }
-  r.addEventListener('input',upd); upd();
+  if(sim.ambPending){
+    if(spawn(sim.ambPending,"amb")){
+      const list=sim.veh[sim.ambPending]; sim.amb={road:sim.ambPending,v:list[list.length-1]}; sim.ambPending=null; setStatus();
+    }
+  }
+}
+function stepSpawn(dt){
+  sim.simTime+=dt;
+  for(const r of ROADS){
+    const base=sim.rate[r]*(0.75+0.35*Math.sin(sim.simTime/23+ROADS.indexOf(r)*1.7));
+    if(Math.random()<base*dt*1.25) spawn(r,pickType());
+  }
+}
+
+/* drawing */
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+function drawScene(){
+  ctx.fillStyle="#191D22"; ctx.fillRect(0,0,W,H);
+  for(const [x,y,w,h,s] of blocks){
+    ctx.fillStyle = s<.3?"#23282F":s<.7?"#20252B":"#262B32"; rr(x,y,w,h,3*k); ctx.fill();
+    ctx.fillStyle="rgba(255,255,255,.025)"; rr(x+5,y+5,w-10,h-10,2); ctx.fill();
+    if(s>.82){ctx.fillStyle="rgba(255,214,140,.10)";ctx.fillRect(x+w*.2,y+h*.3,w*.18,h*.12)}
+  }
+  for(const [x,y,r] of trees){ctx.fillStyle="#18261E";ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.fillStyle="rgba(60,90,62,.35)";ctx.beginPath();ctx.arc(x-r*.25,y-r*.25,r*.6,0,7);ctx.fill()}
+  // roads
+  ctx.fillStyle="#2A2E35";
+  ctx.fillRect(cx-RW,0,RW*2,H); ctx.fillRect(0,cy-RW,W,RW*2);
+  // kerbs
+  ctx.fillStyle="#3A3F47";
+  for(const sx of[-1,1]){ctx.fillRect(cx+sx*RW-(sx<0?3:0),0,3,cy-RW);ctx.fillRect(cx+sx*RW-(sx<0?3:0),cy+RW,3,H-cy-RW);ctx.fillRect(0,cy+sx*RW-(sx<0?3:0),cx-RW,3);ctx.fillRect(cx+RW,cy+sx*RW-(sx<0?3:0),W-cx-RW,3)}
+  // kerb paint (yellow/black) near junction
+  for(const [x,y,w,h] of [[cx-RW-3,cy-RW-60*k,3,60*k],[cx+RW,cy-RW-60*k,3,60*k],[cx-RW-3,cy+RW,3,60*k],[cx+RW,cy+RW,3,60*k],[cx-RW-60*k,cy-RW-3,60*k,3],[cx-RW-60*k,cy+RW,60*k,3],[cx+RW,cy-RW-3,60*k,3],[cx+RW,cy+RW,60*k,3]]){
+    const n=6; for(let i=0;i<n;i++){ctx.fillStyle=i%2?"#1A1E24":"#C99A08"; if(w>h)ctx.fillRect(x+i*w/n,y,w/n,h); else ctx.fillRect(x,y+i*h/n,w,h/n)}
+  }
+  // centre dashes
+  ctx.strokeStyle="rgba(238,236,230,.45)"; ctx.lineWidth=2*k; ctx.setLineDash([14*k,14*k]);
+  ctx.beginPath();
+  ctx.moveTo(cx,0);ctx.lineTo(cx,cy-RW-22*k);ctx.moveTo(cx,cy+RW+22*k);ctx.lineTo(cx,H);
+  ctx.moveTo(0,cy);ctx.lineTo(cx-RW-22*k,cy);ctx.moveTo(cx+RW+22*k,cy);ctx.lineTo(W,cy);
+  ctx.stroke(); ctx.setLineDash([]);
+  // zebra crossings + stop lines
+  ctx.fillStyle="rgba(238,236,230,.72)";
+  const zw=14*k, off=RW+4;
+  for(let i=-RW+3;i<RW-3;i+=7*k){
+    ctx.fillRect(cx+i,cy-off-zw,4*k,zw); ctx.fillRect(cx+i,cy+off,4*k,zw);
+    ctx.fillRect(cx-off-zw,cy+i,zw,4*k); ctx.fillRect(cx+off,cy+i,zw,4*k);
+  }
+  ctx.fillStyle="rgba(238,236,230,.85)";
+  const sl=RW+18;
+  ctx.fillRect(cx,cy-sl-3,RW,3); ctx.fillRect(cx-RW,cy+sl,RW,3);
+  ctx.fillRect(cx+sl,cy,3,RW); ctx.fillRect(cx-sl-3,cy-RW,3,RW);
+  // street lights glow
+  for(const [x,y] of lights){const g=ctx.createRadialGradient(x,y,0,x,y,120*k);g.addColorStop(0,"rgba(255,196,120,.16)");g.addColorStop(1,"rgba(255,196,120,0)");ctx.fillStyle=g;ctx.fillRect(x-120*k,y-120*k,240*k,240*k)}
+}
+function lampColor(r){
+  if(ROADS[sim.road]!==r) return "#E5484D";
+  return sim.phase==="G"?"#22C55E":sim.phase==="A"?"#F2B705":"#E5484D";
+}
+function drawSignals(){
+  const p={N:[cx+RW+12*k,cy-RW-24*k],S:[cx-RW-12*k,cy+RW+24*k],E:[cx+RW+24*k,cy+RW+12*k],W:[cx-RW-24*k,cy-RW-12*k]};
+  for(const r of ROADS){
+    const [x,y]=p[r], c=lampColor(r);
+    ctx.fillStyle="#111418"; ctx.beginPath(); ctx.arc(x,y,7*k,0,7); ctx.fill();
+    const g=ctx.createRadialGradient(x,y,0,x,y,22*k); g.addColorStop(0,c+"AA"); g.addColorStop(1,c+"00");
+    ctx.fillStyle=g; ctx.fillRect(x-22*k,y-22*k,44*k,44*k);
+    ctx.fillStyle=c; ctx.beginPath(); ctx.arc(x,y,4.2*k,0,7); ctx.fill();
+  }
+}
+function drawVeh(v,t){
+  ctx.save(); ctx.translate(v.x,v.y); ctx.rotate(v.a);
+  const l=v.len,w=v.wid;
+  // headlight cone
+  const g=ctx.createLinearGradient(0,0,46*k,0); g.addColorStop(0,"rgba(255,236,190,.20)"); g.addColorStop(1,"rgba(255,236,190,0)");
+  ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(0,-w*.35); ctx.lineTo(46*k,-w*1.1); ctx.lineTo(46*k,w*1.1); ctx.lineTo(0,w*.35); ctx.fill();
+  const x=-l, y=-w/2;
+  if(v.type==="bike"){
+    ctx.fillStyle="#3B4048"; rr(x,-1.4*k,l,2.8*k,1.4*k); ctx.fill();
+    ctx.fillStyle=["#D9A441","#8FA3C8","#C9C4BA","#B85C5C"][(v.len*100|0)%4]; ctx.beginPath(); ctx.arc(x+l*.45,0,2.6*k,0,7); ctx.fill();
+  } else if(v.type==="auto"){
+    ctx.fillStyle="#2E7D4F"; rr(x,y,l,w,3*k); ctx.fill();
+    ctx.fillStyle="#E6C229"; rr(x+1.5*k,y+1*k,l*.7,w-2*k,2.5*k); ctx.fill();
+    ctx.fillStyle="#1A1E24"; ctx.fillRect(x+l*.72,y+1.5*k,1.4*k,w-3*k);
+  } else if(v.type==="bus"){
+    ctx.fillStyle="#B8322F"; rr(x,y,l,w,2.5*k); ctx.fill();
+    ctx.fillStyle="#E9E2D0"; ctx.fillRect(x+2*k,y+2*k,l-4*k,w-4*k);
+    ctx.fillStyle="rgba(26,30,36,.35)"; for(let i=0;i<4;i++) ctx.fillRect(x+5*k+i*7*k,y+3.5*k,4*k,w-7*k);
+  } else if(v.type==="truck"){
+    ctx.fillStyle="#C76B1E"; rr(x+l*.72,y,l*.28,w,2*k); ctx.fill();
+    ctx.fillStyle="#4F5660"; rr(x,y+.5*k,l*.7,w-1*k,1.5*k); ctx.fill();
+    ctx.fillStyle="#E8B84A"; ctx.fillRect(x+1.5*k,y+2*k,l*.66,1.2*k);
+  } else if(v.type==="amb"){
+    ctx.fillStyle="#F4F3EF"; rr(x,y,l,w,3*k); ctx.fill();
+    ctx.fillStyle="#E5484D"; ctx.fillRect(x+l*.35,y+w*.42,l*.25,w*.16); ctx.fillRect(x+l*.44,y+w*.22,w*.16,w*.56);
+    const on=Math.floor(t*6)%2===0;
+    ctx.fillStyle=on?"#E5484D":"#3B82F6"; ctx.fillRect(x+l*.72,y+1.5*k,2.5*k,w-3*k);
+    const fl=ctx.createRadialGradient(x+l*.75,0,0,x+l*.75,0,40*k); fl.addColorStop(0,on?"rgba(229,72,77,.45)":"rgba(59,130,246,.45)"); fl.addColorStop(1,"rgba(0,0,0,0)");
+    ctx.fillStyle=fl; ctx.fillRect(x+l*.75-40*k,-40*k,80*k,80*k);
+  } else {
+    ctx.fillStyle=v.col; rr(x,y,l,w,3*k); ctx.fill();
+    ctx.fillStyle="rgba(20,24,30,.55)"; rr(x+l*.2,y+1.2*k,l*.5,w-2.4*k,2*k); ctx.fill();
+  }
+  if(v.type!=="bike"){ctx.fillStyle="rgba(229,72,77,.85)";ctx.fillRect(x-.5*k,y+.8*k,1.4*k,1.6*k);ctx.fillRect(x-.5*k,y+w-2.4*k,1.4*k,1.6*k)}
+  ctx.restore();
+}
+function draw(t){
+  drawScene();
+  for(const r of ROADS) for(const v of sim.veh[r]) drawVeh(v,t);
+  drawSignals();
+}
+
+/* panel */
+const rowsEl=document.getElementById("rows"), statusEl=document.getElementById("status"), clk=document.getElementById("clk");
+rowsEl.innerHTML=ROADS.map(r=>`<li><i class="lamp" id="l${r}"></i><span>${NAMES[r]}</span><span class="q" id="q${r}"></span><span class="gt" id="g${r}"></span></li>`).join("");
+const ambBtn=document.getElementById("sendAmb");
+function setStatus(){
+  ambBtn.disabled=!!(sim.amb||sim.ambPending);
+  if(sim.amb||sim.ambPending){
+    const r=(sim.amb&&sim.amb.road)||sim.ambPending;
+    statusEl.textContent=`Ambulance on the ${NAMES[r]} road. Clearing its queue now.`; statusEl.classList.add("amb");
+  } else { statusEl.textContent="No ambulance right now. Green time follows the queues."; statusEl.classList.remove("amb"); }
+}
+let lastPanel=0;
+function updatePanel(now){
+  if(now-lastPanel<250) return; lastPanel=now;
+  for(const r of ROADS){
+    const q=queueOf(r).n, c=lampColor(r);
+    document.getElementById("q"+r).textContent=q+(q===1?" vehicle":" vehicles");
+    document.getElementById("g"+r).textContent=sim.greens[r]?sim.greens[r]+" s":"–";
+    const lamp=document.getElementById("l"+r); lamp.className="lamp"+(c==="#22C55E"?" g":c==="#F2B705"?" a":"");
+  }
+  clk.textContent="Green time this cycle";
+}
+document.getElementById("sendAmb").addEventListener("click",()=>{
+  if(sim.amb||sim.ambPending) return;
+  let best="N",bq=-1; for(const r of ROADS){const q=queueOf(r).p; if(q>bq&&!canGo(r)){bq=q;best=r}}
+  sim.ambPending=best; setStatus();
+  if(sim.paused) togglePause();
+});
+const pauseBtn=document.getElementById("pause");
+function togglePause(){sim.paused=!sim.paused; pauseBtn.textContent=sim.paused?"Play":"Pause"; pauseBtn.setAttribute("aria-pressed",sim.paused)}
+pauseBtn.addEventListener("click",togglePause);
+
+// warm up
+layout();
+sim.dur=greenFor(0); sim.greens.N=sim.dur;
+for(let i=0;i<900;i++){stepSpawn(1/30);stepSignal(1/30);stepVehicles(1/30)}
+setStatus(); updatePanel(1e9);
+let visible=true, last=performance.now();
+new IntersectionObserver(e=>{visible=e[0].isIntersecting},{threshold:0}).observe(cv);
+if(reduced){ togglePause(); }
+function loop(now){
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  if(visible){
+    if(!sim.paused){stepSpawn(dt);stepSignal(dt);stepVehicles(dt)}
+    draw(now/1000); updatePanel(now);
+  }
+  requestAnimationFrame(loop);
+}
+draw(0);
+requestAnimationFrame(loop);
+let rz; addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(()=>{layout();draw(0)},120)});
+
+/* ---------- ambulance demo ---------- */
+const ac=document.getElementById("ambCanvas"), ax=ac.getContext("2d");
+const qlen=document.getElementById("qlen"), qval=document.getElementById("qval"), ambRead=document.getElementById("ambRead");
+const qTypes=Array.from({length:30},(_,i)=>["bike","car","auto","car","bike","bus","car","auto","bike","truck"][i%10]);
+function drawAmb(){
+  const r=ac.getBoundingClientRect(), d=Math.min(2,devicePixelRatio||1);
+  ac.width=r.width*d; ac.height=r.height*d; ax.setTransform(d,0,0,d,0,0);
+  const w=r.width,h=r.height, n=+qlen.value; qval.textContent=n;
+  ax.fillStyle="#2A2E35"; ax.fillRect(0,h/2-34,w,68);
+  ax.strokeStyle="rgba(238,236,230,.4)"; ax.setLineDash([12,12]); ax.lineWidth=2; ax.beginPath(); ax.moveTo(0,h/2); ax.lineTo(w-60,h/2); ax.stroke(); ax.setLineDash([]);
+  const stopX=w-64;
+  ax.fillStyle="rgba(238,236,230,.85)"; ax.fillRect(stopX,h/2,3,34);
+  ax.fillStyle="#22C55E"; ax.beginPath(); ax.arc(w-30,h/2+50,7,0,7); ax.fill();
+  // queue (left-hand lane = lower half)
+  let x=stopX-4; const lane=h/2+17;
+  for(let i=0;i<n;i++){
+    const t=qTypes[i], len={bike:9,car:15,auto:12,bus:28,truck:24}[t], wd={bike:4,car:8,auto:8,bus:10,truck:10}[t];
+    x-=len; if(x<10) break;
+    ax.fillStyle={bike:"#8FA3C8",car:"#B9BEC5",auto:"#E6C229",bus:"#B8322F",truck:"#C76B1E"}[t];
+    ax.beginPath(); ax.roundRect?ax.roundRect(x,lane-wd/2,len,wd,2):ax.rect(x,lane-wd/2,len,wd); ax.fill(); x-=4;
+  }
+  const qEnd=x;
+  // ambulance far left
+  const ambX=14;
+  ax.fillStyle="#F4F3EF"; ax.fillRect(ambX,lane-5,20,10); ax.fillStyle="#E5484D"; ax.fillRect(ambX+8,lane-1.5,5,3); ax.fillRect(ambX+9,lane-4,3,8);
+  // clearing-start marker: proportional to queue length (illustrative only)
+  const span=stopX-60, frac=0.25+0.7*(n/30);
+  const mx=Math.max(ambX+40, stopX - span*frac*1.0);
+  ax.strokeStyle="#F2B705"; ax.lineWidth=2; ax.beginPath(); ax.moveTo(mx,h/2-44); ax.lineTo(mx,h/2+40); ax.stroke();
+  ax.fillStyle="#F2B705"; ax.font="600 13px Archivo, sans-serif"; ax.textAlign="center";
+  ax.fillText("Clearing starts when the ambulance is here", Math.min(Math.max(mx,140),w-140), h/2-52);
+  ax.fillStyle="#A3AAB4"; ax.textAlign="right"; ax.fillText("Junction", w-6, h/2-44);
+  ambRead.firstChild.nodeValue = n===0?"On arrival":n<8?"A little early":n<18?"Earlier":"Much earlier";
+}
+qlen.addEventListener("input",drawAmb); addEventListener("resize",drawAmb);
+document.fonts && document.fonts.ready.then(drawAmb); drawAmb();
+
+/* ---------- crossing demo ---------- */
+const people=[["Standard",12],["Deaf",15],["Elderly",18],["Blind",20],["Guide dog",20],["Crutches",22],["Cognitive",24],["Wheelchair",25],["Walker",26]];
+const chips=document.getElementById("chips"), walker=document.getElementById("walker"), zclock=document.getElementById("zclock"), std=document.getElementById("std"), crossText=document.getElementById("crossText");
+chips.innerHTML=people.map(([n,s],i)=>`<button class="chip" type="button" data-i="${i}" aria-pressed="${i===7}">${n}<span>${s} s</span></button>`).join("");
+let sel=7, anim=null;
+function runCross(){
+  const [name,secs]=people[sel];
+  const zebra=walker.parentElement, track=zebra.clientWidth-50;
+  std.style.left=(12+track*12/secs+13)+"px";
+  std.style.display = secs===12?"none":"block";
+  crossText.innerHTML = secs===12 ? `<b>Standard crossing:</b> 12 seconds for everyone.` : `<b>${name}:</b> the crossing stays open for ${secs} seconds, ${secs-12} more than standard.`;
+  if(anim) cancelAnimationFrame(anim);
+  if(reduced){walker.style.transform=`translateX(${track}px)`; zclock.textContent=secs+" s"; return}
+  const scale=4, total=secs*1000/scale, t0=performance.now();
+  const f=now=>{const p=Math.min(1,(now-t0)/total); walker.style.transform=`translateX(${p*track}px)`; zclock.textContent=Math.floor(p*secs)+" s"; if(p<1) anim=requestAnimationFrame(f)};
+  anim=requestAnimationFrame(f);
+}
+chips.addEventListener("click",e=>{const b=e.target.closest(".chip"); if(!b)return; sel=+b.dataset.i; chips.querySelectorAll(".chip").forEach(c=>c.setAttribute("aria-pressed",c===b)); runCross()});
+document.getElementById("replay").addEventListener("click",runCross);
+new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){runCross();o.disconnect()}},{threshold:.4}).observe(walker.parentElement);
 })();
 </script>
 </body>
